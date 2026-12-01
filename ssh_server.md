@@ -5,6 +5,15 @@ Guide to set up your own ssh linux server and to be able to access it from anywh
 1. Set fixed local IP for the device from the router (DHCP)
 2. Use port forwarding (NAT Forwarding or Virtual Servers) from your router to redirect port 22 to the fixed local IP in port 22.
 
+If the server also runs the ufw firewall, allow SSH on the LAN and on the VPN only. Do this before enabling ufw, or you may lock yourself out:
+
+```bash
+sudo ufw allow in on wlan0 from 192.168.0.0/24 to any port 22 proto tcp
+sudo ufw allow in on wg0 to any port 22 proto tcp
+```
+
+The complete firewall, including forwarding rules for the VPN, is in [setup_local_dnsport.md](./setup_local_dnsport.md), section 4, step 6.
+
 
 ## ssh-config server
 1. Install openssh-server

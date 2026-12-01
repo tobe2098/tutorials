@@ -59,7 +59,7 @@ sudo chmod -R 770 /etc/gitea
 
 ## Step 4: Write Pre-Configured `app.ini`
 
-To skip tedious installer forms and force Gitea to listen **strictly on loopback (`127.0.0.1`)**, create the configuration file manually:
+To skip tedious installer forms and make Gitea listen only on the WireGuard address (`10.8.0.1`), so that only VPN peers can reach it, create the configuration file manually:
 
 ```bash
 sudo vi /etc/gitea/app.ini
@@ -82,7 +82,7 @@ PATH     = /var/lib/gitea/data/gitea.db
 
 [server]
 PROTOCOL         = http
-HTTP_ADDR        = 127.0.0.1
+HTTP_ADDR        = 10.8.0.1
 HTTP_PORT        = 3000
 ROOT_URL         = http://git.home/
 DISABLE_SSH      = false
@@ -104,6 +104,7 @@ Set permissions for the config file:
 ```bash
 sudo chown git:git /etc/gitea/app.ini
 sudo chmod 660 /etc/gitea/app.ini
+```
 
 ```
 
@@ -160,9 +161,7 @@ sudo systemctl status gitea
 
 ## Step 6: Create the Nginx Reverse Proxy Block
 
-Now hook Gitea up to your existing stealth proxy setup.
-
-Create `/etc/nginx/sites-available/gitea`:
+Gitea serves plain HTTP on `10.8.0.1:3000`. Nginx publishes it on port 80 of the WireGuard addresses, so clients use `http://git.home`. Create `/etc/nginx/sites-available/gitea`:
 
 ```nginx
 server {
@@ -170,19 +169,20 @@ server {
     listen [fd00:db8:1::1]:80;
     server_name git.home;
 
-    # Allow larger repository pushes via HTTP
+    # Allow larger repository pushes
     client_max_body_size 100M;
 
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://10.8.0.1:3000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
-
 ```
+
+Gitea does not serve HTTPS itself, so `git.home` has no HTTPS unless you run a separate HTTPS service for it. Only then add a `git.home` line to the `stream` map in [setup_local_dnsport.md](./setup_local_dnsport.md) (section 4, step 7b), pointing at that service's `host:443`.
 
 Enable the site and reload Nginx:
 
@@ -199,12 +199,14 @@ sudo nginx -t && sudo systemctl reload nginx
 Connect your Thinkpad to WireGuard (`wg1`) and test resolution and access:
 
 ```bash
-# Verify wildcard DNS resolution
+# Verify DNS resolution (git.home is a local record on the Pi)
 dig git.home
 
-# Open in browser or curl:
+# Plain HTTP through Nginx and Gitea
 curl -I http://git.home
 
 ```
 
-When you open **`[http://git.home](http://git.home)`** in your browser, click **Register** to create your initial admin account!
+When you open **`http://git.home`** in your browser, click **Register** to create your initial admin account!
+
+> Register only after the first account is created, or set `DISABLE_REGISTRATION = true` in `app.ini` and restart Gitea, so strangers on the VPN cannot create accounts.

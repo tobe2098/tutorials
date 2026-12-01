@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "additionalDirectories": [
+      "/home/ubuntu/release-dashboard",
+      "/home/ubuntu/whisper-finger"
+    ]
+  }
+}
